@@ -1,7 +1,7 @@
 import { useState } from "react";
-import logo from "../assets/brainbyte-logo-removebg-preview.png";
 
 export const APP_NAME = "BrainByte";
+const LOGO_URL = "/brainbyte-logo-removebg-preview.png";
 
 function Logo({ size = "default", showText = false, subtitle, className = "" }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -16,7 +16,7 @@ function Logo({ size = "default", showText = false, subtitle, className = "" }) 
           </span>
         ) : (
           <img
-            src={logo}
+            src={LOGO_URL}
             alt={`${APP_NAME} Logo`}
             loading="eager"
             decoding="async"

@@ -12,29 +12,15 @@ export const firebaseConfig = {
   measurementId: "G-10TPKN51WR"
 };
 
-const LOG_PREFIX = "[BrainByte Firebase]";
-
-let app;
-
-try {
-  app = initializeApp(firebaseConfig);
-  console.info(LOG_PREFIX, "Firebase app initialized.", {
-    projectId: firebaseConfig.projectId,
-    messagingSenderId: firebaseConfig.messagingSenderId
-  });
-} catch (error) {
-  console.error(LOG_PREFIX, "Firebase app initialization failed.", error);
-  throw error;
-}
+const app = initializeApp(firebaseConfig);
 
 let analyticsInstance = null;
 
 if (typeof window !== "undefined") {
   try {
     analyticsInstance = getAnalytics(app);
-    console.info(LOG_PREFIX, "Firebase Analytics initialized.");
   } catch (error) {
-    console.warn(LOG_PREFIX, "Firebase Analytics initialization skipped.", error);
+    analyticsInstance = null;
   }
 }
 
@@ -42,16 +28,13 @@ export const analytics = analyticsInstance;
 
 export async function getFirebaseMessaging() {
   if (typeof window === "undefined") {
-    console.info(LOG_PREFIX, "Firebase Messaging skipped outside the browser.");
     return null;
   }
 
   try {
     const supported = await isSupported();
-    console.info(LOG_PREFIX, "Firebase Messaging support status.", supported);
     return supported ? getMessaging(app) : null;
   } catch (error) {
-    console.error(LOG_PREFIX, "Firebase Messaging support check failed.", error);
     return null;
   }
 }

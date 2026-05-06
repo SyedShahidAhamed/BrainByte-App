@@ -3,7 +3,6 @@ import {
   getNotificationSettings,
   getNotificationSupportStatus,
   requestBrainByteNotifications,
-  sendTestNotification,
   updateNotificationPreferences
 } from "../utils/notificationMessaging";
 
@@ -98,11 +97,6 @@ function NotificationButton({ userEmail, compact = false, onToast }) {
     handleDisable();
   }
 
-  async function handleTestNotification() {
-    const result = await sendTestNotification(userEmail);
-    notify(result.message, result.success ? "success" : "error");
-  }
-
   return (
     <>
       <button
@@ -153,16 +147,9 @@ function NotificationButton({ userEmail, compact = false, onToast }) {
               <p className="notification-error">{support.reason}</p>
             )}
 
-            <div className="notification-modal-actions">
-              <button
-                className="notification-test-action"
-                type="button"
-                onClick={handleTestNotification}
-                disabled={!isEnabled}
-              >
-                Test Notification
-              </button>
-            </div>
+            {settings.lastError && (
+              <p className="notification-error">{settings.lastError}</p>
+            )}
           </section>
         </div>
       )}

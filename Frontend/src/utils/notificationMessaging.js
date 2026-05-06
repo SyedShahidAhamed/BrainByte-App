@@ -11,7 +11,6 @@ export {
   requestBrainByteNotifications,
   requestNotificationPermission,
   scheduleHourlyNotifications,
-  sendTestNotification,
   showChallengeReadyNotification,
   showNotification,
   stopActiveSessionReminders,

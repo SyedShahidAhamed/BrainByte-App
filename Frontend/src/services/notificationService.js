@@ -11,7 +11,6 @@ const MESSAGE_INDEX_KEY = "brainbyteReminderMessageIndex";
 const LAST_MESSAGE_INDEX_KEY = "brainbyteLastReminderMessageIndex";
 const DEFAULT_FREQUENCY_MINUTES = 60;
 const MIN_REMINDER_GAP_MS = 55 * 60 * 1000;
-const LOG_PREFIX = "[BrainByte Notifications]";
 const VALID_WORKER_MIME_TYPES = [
   "application/javascript",
   "text/javascript",
@@ -82,19 +81,6 @@ const DEFAULT_NOTIFICATION_SETTINGS = {
 
 let reminderTimerId = null;
 let activeReminderEmail = "";
-
-function log(message, details) {
-  if (details === undefined) {
-    console.info(LOG_PREFIX, message);
-    return;
-  }
-
-  console.info(LOG_PREFIX, message, details);
-}
-
-function logError(message, error) {
-  console.error(LOG_PREFIX, message, error);
-}
 
 function nowIso() {
   return new Date().toISOString();
@@ -179,14 +165,11 @@ function getRegistrationScriptPath(registration) {
   try {
     return new URL(workerUrl).pathname;
   } catch (error) {
-    logError("Could not parse service worker script URL.", error);
     return "";
   }
 }
 
 async function validateMessagingWorkerFile() {
-  log("Validating Firebase messaging service worker file.", NOTIFICATION_SW_PATH);
-
   let response;
 
   try {
@@ -197,7 +180,6 @@ async function validateMessagingWorkerFile() {
       }
     });
   } catch (error) {
-    logError("Firebase messaging service worker file request failed.", error);
     throw new Error("Firebase messaging service worker file could not be loaded.");
   }
 
@@ -224,7 +206,6 @@ async function validateMessagingWorkerFile() {
     throw new Error("Firebase messaging service worker must be plain JavaScript without ES module syntax.");
   }
 
-  log("Firebase messaging service worker file validated.", { contentType });
   return true;
 }
 
@@ -243,10 +224,6 @@ async function unregisterBrokenServiceWorkers() {
     }
 
     if (scriptPath === NOTIFICATION_SW_PATH || isRootScope || !scriptPath) {
-      log("Unregistering stale or duplicate service worker.", {
-        scope: registration.scope,
-        scriptPath: scriptPath || "unknown"
-      });
       unregisterTasks.push(registration.unregister());
     }
   });
@@ -273,11 +250,6 @@ export function getNextReminderMessage() {
   );
   localStorage.setItem(LAST_MESSAGE_INDEX_KEY, String(nextIndex));
 
-  log("Selected rotating reminder message.", {
-    index: nextIndex,
-    body: message.body
-  });
-
   return message;
 }
 
@@ -285,7 +257,6 @@ export async function registerMessagingServiceWorker() {
   const support = getServiceWorkerSupportStatus();
 
   if (!support.supported) {
-    log("Service worker registration skipped.", support.reason);
     throw new Error(support.reason);
   }
 
@@ -294,12 +265,10 @@ export async function registerMessagingServiceWorker() {
   const existingRegistration = await unregisterBrokenServiceWorkers();
 
   if (existingRegistration) {
-    log("Firebase messaging service worker already registered.", existingRegistration.scope);
     try {
       await existingRegistration.update();
-      log("Firebase messaging service worker update check completed.", existingRegistration.scope);
     } catch (error) {
-      logError("Firebase messaging service worker update check failed.", error);
+      return existingRegistration;
     }
 
     return existingRegistration;
@@ -313,28 +282,22 @@ export async function registerMessagingServiceWorker() {
       updateViaCache: "none"
     });
   } catch (error) {
-    logError("Firebase messaging service worker registration failed.", error);
     throw new Error(error?.message || "Firebase messaging service worker registration failed.");
   }
 
-  log("Firebase messaging service worker registered.", registration.scope);
   return registration;
 }
 
 async function getMessagingToken() {
-  log("Initializing Firebase Messaging.");
-
   let messaging = null;
 
   try {
     messaging = await getFirebaseMessaging();
   } catch (error) {
-    logError("Firebase Messaging initialization failed.", error);
     return { token: "", error: "Firebase Messaging initialization failed." };
   }
 
   if (!messaging) {
-    log("Firebase Messaging unsupported in this browser.");
     return { token: "", error: "Firebase Messaging is not supported in this browser." };
   }
 
@@ -347,18 +310,14 @@ async function getMessagingToken() {
       serviceWorkerRegistration
     });
   } catch (error) {
-    logError("FCM getToken() failed.", error);
     return { token: "", error: error?.message || "Firebase notification token generation failed." };
   }
-
-  log("FCM token generation result.", token ? { token } : "No token returned.");
 
   return { token, error: token ? "" : "Firebase did not return a notification token." };
 }
 
 export async function requestNotificationPermission(email) {
   const support = getNotificationSupportStatus();
-  log("Notification support status.", support);
 
   if (!support.supported) {
     saveNotificationSettings(email, {
@@ -371,9 +330,7 @@ export async function requestNotificationPermission(email) {
   }
 
   try {
-    log("Current notification permission.", Notification.permission);
     const permission = await Notification.requestPermission();
-    log("Notification permission response.", permission);
 
     if (permission !== "granted") {
       saveNotificationSettings(email, {
@@ -400,7 +357,6 @@ export async function requestNotificationPermission(email) {
         lastError: error
       });
       scheduleHourlyNotifications(email);
-      log("Browser notification fallback enabled after FCM token failure.", error);
 
       return {
         success: true,
@@ -418,7 +374,6 @@ export async function requestNotificationPermission(email) {
     });
 
     scheduleHourlyNotifications(email);
-    log("Notifications enabled with FCM token.", buildNotificationSubscriptionRecord(email));
 
     return {
       success: true,
@@ -427,7 +382,6 @@ export async function requestNotificationPermission(email) {
     };
   } catch (error) {
     const message = error?.message || "Notifications could not be enabled.";
-    logError("Notification permission flow failed.", error);
 
     saveNotificationSettings(email, {
       enabled: false,
@@ -459,10 +413,6 @@ export async function showNotification(options = {}) {
   const support = getNotificationSupportStatus();
 
   if (!support.supported || Notification.permission !== "granted") {
-    log("showNotification skipped.", {
-      supported: support.supported,
-      permission: typeof Notification !== "undefined" ? Notification.permission : "unavailable"
-    });
     return false;
   }
 
@@ -485,12 +435,9 @@ export async function showNotification(options = {}) {
   try {
     const registration = await registerMessagingServiceWorker();
     await registration.showNotification(title, payload);
-    log("Notification shown via service worker.", { title, tag: payload.tag });
     return true;
   } catch (error) {
-    logError("Service worker notification failed. Falling back to Browser Notifications API.", error);
     new Notification(title, payload);
-    log("Notification shown via Browser Notifications API.", { title, tag: payload.tag });
     return true;
   }
 }
@@ -527,7 +474,6 @@ async function triggerReminder(email) {
 function clearReminderTimer() {
   if (reminderTimerId) {
     window.clearInterval(reminderTimerId);
-    log("Active-session reminder interval cleared.", { email: activeReminderEmail });
     reminderTimerId = null;
   }
 
@@ -535,37 +481,26 @@ function clearReminderTimer() {
 }
 
 export function scheduleHourlyNotifications(email) {
-  if (reminderTimerId) {
-    log("Duplicate reminder interval prevented.", { activeReminderEmail, nextEmail: email });
-  }
-
   clearReminderTimer();
 
   const settings = getNotificationSettings(email);
 
   if (!settings.enabled || Notification.permission !== "granted") {
-    log("Active-session reminder scheduling skipped.", {
-      enabled: settings.enabled,
-      permission: Notification.permission
-    });
     return () => {};
   }
 
   activeReminderEmail = email;
   localStorage.setItem(REMINDER_TIMER_KEY, email);
 
-  const intervalMs = DEFAULT_FREQUENCY_MINUTES * 60 * 1000;
+  const intervalMs =
+    Math.max(1, settings.reminderFrequencyMinutes) * 60 * 1000;
   reminderTimerId = window.setInterval(() => {
     triggerReminder(email);
   }, intervalMs);
-  log("Active-session reminder interval scheduled.", {
-    email,
-    frequencyMinutes: DEFAULT_FREQUENCY_MINUTES
-  });
 
   navigator.serviceWorker?.controller?.postMessage({
     type: "BRAINBYTE_REMINDERS_ENABLED",
-    frequencyMinutes: DEFAULT_FREQUENCY_MINUTES
+    frequencyMinutes: settings.reminderFrequencyMinutes
   });
 
   return stopNotifications;
@@ -573,7 +508,6 @@ export function scheduleHourlyNotifications(email) {
 
 export async function initializeNotifications(email) {
   const support = getNotificationSupportStatus();
-  log("Initializing notifications on app startup.", { email, support });
 
   if (!support.supported) {
     saveNotificationSettings(email, {
@@ -587,7 +521,6 @@ export async function initializeNotifications(email) {
   try {
     await registerMessagingServiceWorker();
   } catch (error) {
-    logError("Startup service worker registration failed.", error);
     saveNotificationSettings(email, {
       lastError: error?.message || "Service worker registration failed."
     });
@@ -598,7 +531,6 @@ export async function initializeNotifications(email) {
 
   if (Notification.permission === "granted") {
     if (!existingSettings.enabled) {
-      log("Permission is granted, but reminders are disabled by user preference.");
       saveNotificationSettings(email, {
         permission: "granted"
       });
@@ -626,7 +558,6 @@ export async function initializeNotifications(email) {
 
     scheduleHourlyNotifications(email);
   } else {
-    log("Notification permission is not granted on startup.", Notification.permission);
     saveNotificationSettings(email, {
       enabled: false,
       permission: Notification.permission
@@ -648,7 +579,6 @@ export function stopNotifications(email = activeReminderEmail) {
   navigator.serviceWorker?.controller?.postMessage({
     type: "BRAINBYTE_REMINDERS_DISABLED"
   });
-  log("Notifications stopped.", { email });
 }
 
 export function stopActiveSessionReminders() {
@@ -660,11 +590,6 @@ export function stopActiveSessionReminders() {
 
 export function updateNotificationPreferences(email, updates) {
   const settings = saveNotificationSettings(email, updates);
-  log("Notification preferences updated.", {
-    email,
-    enabled: settings.enabled,
-    reminderFrequencyMinutes: DEFAULT_FREQUENCY_MINUTES
-  });
 
   if (settings.enabled && settings.permission === "granted") {
     scheduleHourlyNotifications(email);
@@ -675,47 +600,20 @@ export function updateNotificationPreferences(email, updates) {
   return settings;
 }
 
-export async function sendTestNotification(email) {
-  const settings = getNotificationSettings(email);
-
-  if (!settings.enabled) {
-    return {
-      success: false,
-      message: "Enable notifications before sending a test."
-    };
-  }
-
-  const shown = await showNotification({
-    title: "🧠 BrainByte",
-    body: "⚡ Test alert: your BrainByte streak engine is ready.",
-    tag: "brainbyte-test-notification",
-    renotify: true
-  });
-
-  return {
-    success: shown,
-    message: shown ? "Test notification sent." : "Test notification could not be shown."
-  };
-}
-
 export async function subscribeToForegroundMessages(onNotification) {
   let messaging = null;
 
   try {
     messaging = await getFirebaseMessaging();
   } catch (error) {
-    logError("Foreground Firebase Messaging initialization failed.", error);
     return () => {};
   }
 
   if (!messaging) {
-    log("Foreground FCM listener skipped because messaging is unsupported.");
     return () => {};
   }
 
-  log("Foreground FCM listener registered.");
   return onMessage(messaging, (payload) => {
-    log("Foreground FCM message received.", payload);
     onNotification({
       title: payload.notification?.title || "🧠 BrainByte",
       body: payload.notification?.body || "⚔️ Your next BrainByte challenge is waiting.",

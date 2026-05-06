@@ -55,7 +55,7 @@ function App() {
 
   useEffect(() => {
     registerMessagingServiceWorker().catch((error) => {
-      console.error("[BrainByte Notifications] Startup service worker registration failed.", error);
+      return error;
     });
   }, []);
 
@@ -63,7 +63,7 @@ function App() {
     if (!currentUser?.email) return undefined;
 
     initializeNotifications(currentUser.email).catch((error) => {
-      console.error("[BrainByte Notifications] Notification initialization failed.", error);
+      return error;
     });
 
     let unsubscribe = () => {};

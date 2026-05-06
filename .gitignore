@@ -3,12 +3,20 @@ node_modules/
 */node_modules/
 
 # Build output
+build/
+*/build/
 dist/
 */dist/
 dist-ssr/
 */dist-ssr/
 
-# Logs and local runtime files
+# Environment and local runtime files
+.env
+.env.*
+!.env.example
+*/.env
+*/.env.*
+!*/.env.example
 logs/
 *.log
 npm-debug.log*

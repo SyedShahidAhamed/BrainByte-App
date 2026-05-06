@@ -1,4 +1,4 @@
-import logoUrl from "../assets/brainbyte-logo-removebg-preview.png";
+const logoUrl = "/brainbyte-logo-removebg-preview.png";
 
 export const SHARE_PLATFORMS = [
   { id: "whatsapp", label: "WhatsApp", shortLabel: "WA" },
